@@ -2,6 +2,8 @@
 
 const { app, BrowserWindow, ipcMain, shell, dialog, clipboard, Menu, Tray, nativeImage } = require('electron')
 const path = require('node:path')
+const fsp = require('node:fs/promises')
+const os = require('node:os')
 const { randomUUID } = require('node:crypto')
 const DownloadManager = require('./manager')
 const YtDlp = require('./ytdlp')
@@ -12,6 +14,9 @@ const { SegmentedDownload } = require('./segmented')
 const { resolveDir, categoryFor } = require('./categories')
 
 const ffmpegPath = resolveFfmpeg()
+try { os.setPriority(process.pid, os.constants.priority.PRIORITY_BELOW_NORMAL) } catch { /* ignore */ }
+app.commandLine.appendSwitch('disable-gpu')
+app.commandLine.appendSwitch('disable-software-rasterizer')
 
 let win = null
 let tray = null
@@ -21,6 +26,8 @@ let clipTimer = null
 let lastClipboard = ''
 let quitting = false
 const pendingPrompts = new Map()
+let updateInfo = null
+let updateDownloadPath = null
 
 async function checkForUpdates(manual = false) {
   if (!manager || !manager.settings.autoUpdateCheck && !manual) return
@@ -28,6 +35,8 @@ async function checkForUpdates(manual = false) {
     let latest = null
     let url = 'https://github.com/dewecorp/swiftget_downloader/releases/latest'
     let notes = ''
+    let assetUrl = null
+    let releaseData = null
     // try releases API
     try {
       const res = await fetch('https://api.github.com/repos/dewecorp/swiftget_downloader/releases/latest', {
@@ -35,9 +44,14 @@ async function checkForUpdates(manual = false) {
       })
       if (res.ok) {
         const data = await res.json()
+        releaseData = data
         latest = String(data.tag_name || '').replace(/^v/i, '').trim()
         if (data.html_url) url = data.html_url
         notes = data.body || ''
+        if (Array.isArray(data.assets)) {
+          const asset = data.assets.find((a) => /SwiftGet-Setup-.*\.exe$/i.test(a.name || ''))
+          if (asset) assetUrl = asset.browser_download_url
+        }
       }
     } catch {
       /* fallback */
@@ -53,8 +67,9 @@ async function checkForUpdates(manual = false) {
     }
     if (!latest) throw new Error('Tidak dapat memeriksa pembaruan')
     const current = app.getVersion()
+    updateInfo = { version: latest, url, notes, assetUrl }
     if (compareVersions(latest, current) > 0) {
-      if (win && !win.isDestroyed()) win.webContents.send('update:available', { version: latest, url, notes })
+      if (win && !win.isDestroyed()) win.webContents.send('update:available', { version: latest, url, notes, assetUrl })
     } else if (manual) {
       if (win && !win.isDestroyed()) win.webContents.send('update:none', { version: current })
     }
@@ -94,7 +109,7 @@ function createWindow() {
   })
   win.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'))
   win.on('close', (e) => {
-    if (!quitting && manager && manager.settings.closeToTray) {
+    if (!quitting && manager && manager.settings.closeToTray && manager.settings.trayIcon) {
       e.preventDefault()
       win.hide()
     }
@@ -464,6 +479,49 @@ app.whenReady().then(async () => {
   })
 
   ipcMain.handle('app:check-update', async (_e, manual = true) => { await checkForUpdates(manual); return { ok: true } })
+  ipcMain.handle('app:download-update', async () => {
+    if (!updateInfo || !updateInfo.assetUrl) {
+      return { ok: false, error: 'Tidak ada asset update yang bisa diunduh' }
+    }
+    try {
+      const dir = path.join(app.getPath('userData'), 'updates')
+      await fsp.mkdir(dir, { recursive: true })
+      const file = path.join(dir, `SwiftGet-Setup-${updateInfo.version}.exe`)
+      updateDownloadPath = file
+      const res = await fetch(updateInfo.assetUrl, { headers: { 'User-Agent': 'SwiftGet' } })
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      const total = Number(res.headers.get('content-length') || 0)
+      const reader = res.body.getReader()
+      const ws = fs.createWriteStream(file)
+      let received = 0
+      while (true) {
+        const { done, value } = await reader.read()
+        if (done) break
+        ws.write(Buffer.from(value))
+        received += value.length
+        if (win && !win.isDestroyed()) win.webContents.send('update:progress', { received, total })
+      }
+      await new Promise((resolve, reject) => { ws.end(() => resolve()); ws.on('error', reject) })
+      if (win && !win.isDestroyed()) win.webContents.send('update:downloaded', { path: file })
+      return { ok: true, path: file }
+    } catch (err) {
+      if (win && !win.isDestroyed()) win.webContents.send('update:error', { message: err.message })
+      return { ok: false, error: err.message }
+    }
+  })
+  ipcMain.handle('app:install-update', async () => {
+    if (!updateDownloadPath) return { ok: false, error: 'Update belum diunduh' }
+    try {
+      const { spawn } = require('node:child_process')
+      const child = spawn(updateDownloadPath, ['/S'], { detached: true, stdio: 'ignore' })
+      child.unref()
+      setTimeout(() => app.quit(), 500)
+      return { ok: true }
+    } catch (err) {
+      return { ok: false, error: err.message }
+    }
+  })
+
   ipcMain.handle('shell:open-external', async (_e, url) => { try { await shell.openExternal(url); return { ok: true } } catch (e) { return { ok: false, error: e.message } } })
   ipcMain.handle('bridge:info', () => ({ active: !!bridge, port: bridge ? bridge.port : null }))
 
@@ -490,7 +548,7 @@ app.whenReady().then(async () => {
   })
 
   createWindow()
-  createTray()
+  if (manager.settings.trayIcon) createTray()
   setTimeout(() => checkForUpdates(false), 5000)
 
   app.on('activate', () => {

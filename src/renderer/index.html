@@ -222,6 +222,7 @@
           <label class="check"><input id="set-clipboard" type="checkbox" /> Pantau clipboard untuk URL</label>
           <label class="check"><input id="set-bridge-enabled" type="checkbox" /> Aktifkan bridge ekstensi browser (perlu restart)</label>
           <label class="check"><input id="set-close-tray" type="checkbox" /> Tutup jendela ke tray (bukan keluar)</label>
+          <label class="check"><input id="set-tray-icon" type="checkbox" /> Tampilkan ikon tray (perlu restart)</label>
           <label class="check"><input id="set-autoupdate" type="checkbox" /> Periksa pembaruan otomatis</label>
 
           <h4>Folder per jenis file</h4>
@@ -262,9 +263,13 @@
         <div class="dialog-body">
           <p id="upd-msg"></p>
           <p id="upd-notes" class="hint" style="white-space:pre-wrap;max-height:200px;overflow:auto;"></p>
+          <div class="progress-wrap" id="upd-progress-wrap" style="display:none;">
+            <div class="progress-bar"><div id="upd-progress-fill"></div></div>
+            <span class="progress-pct" id="upd-progress-pct"></span>
+          </div>
         </div>
         <div class="dialog-foot">
-          <button id="upd-open" type="button">Unduh</button>
+          <button id="upd-action" type="button">Unduh & Pasang</button>
           <button type="button" class="ghost" data-close="dlg-update">Nanti</button>
         </div>
       </div>

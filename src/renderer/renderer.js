@@ -112,6 +112,7 @@ const els = {
   setClipboard: $('#set-clipboard'),
   setBridgeEnabled: $('#set-bridge-enabled'),
   setCloseTray: $('#set-close-tray'),
+  setTrayIcon: $('#set-tray-icon'),
   setAutoUpdate: $('#set-autoupdate'),
   setYtdlp: $('#set-ytdlp'),
   setYtdlpUpdate: $('#set-ytdlp-update'),
@@ -126,7 +127,10 @@ const els = {
   dlgUpdate: $('#dlg-update'),
   updMsg: $('#upd-msg'),
   updNotes: $('#upd-notes'),
-  updOpen: $('#upd-open'),
+  updAction: $('#upd-action'),
+  updProgressWrap: $('#upd-progress-wrap'),
+  updProgressFill: $('#upd-progress-fill'),
+  updProgressPct: $('#upd-progress-pct'),
 }
 
 /* ---------- format helpers ---------- */
@@ -433,6 +437,7 @@ function openSettings() {
   els.setClipboard.checked = !!s.clipboardWatch
   els.setBridgeEnabled.checked = s.bridgeEnabled !== false
   els.setCloseTray.checked = s.closeToTray !== false
+  els.setTrayIcon.checked = !!s.trayIcon
   els.setAutoUpdate.checked = s.autoUpdateCheck !== false
   const cats = s.categories || {}
   for (const key of CATEGORY_ORDER) {
@@ -576,6 +581,7 @@ async function saveSettings() {
     clipboardWatch: els.setClipboard.checked,
     bridgeEnabled: els.setBridgeEnabled.checked,
     closeToTray: els.setCloseTray.checked,
+    trayIcon: els.setTrayIcon.checked,
     categories,
   }
   state.settings = await window.api.setSettings(patch)
@@ -821,10 +827,15 @@ async function boot() {
   })
 
   let pendingUpdateUrl = ''
+  let pendingAssetUrl = ''
   window.api.onUpdateAvailable((data) => {
     pendingUpdateUrl = data.url
+    pendingAssetUrl = data.assetUrl || ''
     els.updMsg.textContent = `Versi ${data.version} tersedia (saat ini ${state.meta.version}).`
     els.updNotes.textContent = data.notes || ''
+    els.updProgressWrap.style.display = 'none'
+    els.updAction.disabled = false
+    els.updAction.textContent = pendingAssetUrl ? 'Unduh & Pasang' : 'Buka halaman'
     openDialog(els.dlgUpdate)
   })
   window.api.onUpdateNone(() => {
@@ -833,9 +844,29 @@ async function boot() {
   window.api.onUpdateError((e) => {
     window.alert(`Gagal memeriksa pembaruan: ${e.message}`)
   })
-  els.updOpen.addEventListener('click', async () => {
-    if (pendingUpdateUrl) await window.api.openExternal(pendingUpdateUrl)
-    closeDialog(els.dlgUpdate)
+  els.updAction.addEventListener('click', async () => {
+    if (!pendingAssetUrl) {
+      if (pendingUpdateUrl) await window.api.openExternal(pendingUpdateUrl)
+      closeDialog(els.dlgUpdate)
+      return
+    }
+    els.updAction.disabled = true
+    els.updProgressWrap.style.display = ''
+    els.updProgressFill.style.width = '0%'
+    els.updProgressPct.textContent = '0%'
+    const res = await window.api.downloadUpdate()
+    if (!res.ok) {
+      window.alert('Gagal mengunduh update: ' + res.error)
+      els.updAction.disabled = false
+      return
+    }
+    els.updAction.textContent = 'Memasang...'
+    await window.api.installUpdate()
+  })
+  window.api.onUpdateProgress(({ received, total }) => {
+    const pct = total > 0 ? Math.round((received / total) * 100) : 0
+    els.updProgressFill.style.width = pct + '%'
+    els.updProgressPct.textContent = pct + '%'
   })
 
   window.api.onClipboardUrl((url) => {

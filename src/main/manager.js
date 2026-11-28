@@ -18,6 +18,7 @@ const DEFAULT_SETTINGS = {
   autoUpdateCheck: false,
   bridgeEnabled: true,
   closeToTray: false,
+  trayIcon: false,
   videoFormat: 'bv*+ba/b',
   defaultDir: '',
   categories: {
@@ -157,6 +158,7 @@ class DownloadManager extends EventEmitter {
     if (patch.autoUpdateCheck != null) next.autoUpdateCheck = !!patch.autoUpdateCheck
     if (patch.bridgeEnabled != null) next.bridgeEnabled = !!patch.bridgeEnabled
     if (patch.closeToTray != null) next.closeToTray = !!patch.closeToTray
+    if (patch.trayIcon != null) next.trayIcon = !!patch.trayIcon
     if (patch.videoFormat != null && String(patch.videoFormat).trim()) next.videoFormat = String(patch.videoFormat).trim()
     if (patch.defaultDir != null) next.defaultDir = String(patch.defaultDir || '')
     if (patch.categories && typeof patch.categories === 'object') {
