@@ -1,30 +1,21 @@
 'use strict'
 
-function isWatchPage() {
-  return /\/watch(\?|\/|$)/.test(location.pathname + location.search)
-}
-
 function removeButton() {
-  const existing = document.getElementById('swiftget-yt-btn')
+  const existing = document.getElementById('swiftget-dl-btn')
   if (existing) existing.remove()
 }
 
 function injectButton() {
-  if (!isWatchPage()) {
-    removeButton()
-    return
-  }
-  if (document.getElementById('swiftget-yt-btn')) return
-
+  if (document.getElementById('swiftget-dl-btn')) return
   const btn = document.createElement('button')
-  btn.id = 'swiftget-yt-btn'
+  btn.id = 'swiftget-dl-btn'
   btn.type = 'button'
-  btn.textContent = '⇩ Unduh video (SwiftGet)'
+  btn.textContent = '⇩ Unduh halaman ini (SwiftGet)'
   btn.style.cssText = [
     'position:fixed',
-    'top:72px',
-    'right:16px',
-    'z-index:99999',
+    'top:12px',
+    'right:12px',
+    'z-index:2147483647',
     'padding:8px 12px',
     'border-radius:8px',
     'border:1px solid #26324a',
@@ -40,12 +31,19 @@ function injectButton() {
     btn.textContent = 'Mengirim...'
     chrome.runtime.sendMessage({ type: 'downloadVideo', url: location.href }, (resp) => {
       btn.disabled = false
+      if (chrome.runtime.lastError || !resp) {
+        // coba buka aplikasi via protokol
+        try { window.location.href = 'swiftget://open?url=' + encodeURIComponent(location.href) } catch (e) {}
+        btn.textContent = '✓ Membuka SwiftGet...'
+        setTimeout(() => { btn.textContent = '⇩ Unduh halaman ini (SwiftGet)' }, 2500)
+        return
+      }
       if (resp && resp.ok) {
-        btn.textContent = resp.id ? '✓ Terkirim ke SwiftGet' : '✓ Buka SwiftGet untuk pilih format'
-        setTimeout(() => { btn.textContent = '⇩ Unduh video (SwiftGet)' }, 2500)
+        btn.textContent = resp.id ? '✓ Terkirim ke SwiftGet' : '✓ Dibuka di SwiftGet'
+        setTimeout(() => { btn.textContent = '⇩ Unduh halaman ini (SwiftGet)' }, 2500)
       } else {
-        btn.textContent = '✗ Gagal'
-        setTimeout(() => { btn.textContent = '⇩ Unduh video (SwiftGet)' }, 2500)
+        btn.textContent = '✗ ' + (resp && resp.error ? resp.error : 'Gagal')
+        setTimeout(() => { btn.textContent = '⇩ Unduh halaman ini (SwiftGet)' }, 2500)
       }
     })
   })
@@ -53,14 +51,14 @@ function injectButton() {
   document.body.appendChild(btn)
 }
 
-// YouTube SPA navigation
+// handle SPA navigation
 let lastUrl = location.href
 const observer = new MutationObserver(() => {
   if (location.href !== lastUrl) {
     lastUrl = location.href
-    setTimeout(injectButton, 800)
+    setTimeout(injectButton, 500)
   }
 })
-observer.observe(document.body, { childList: true, subtree: true })
+if (document.body) observer.observe(document.body, { childList: true, subtree: true })
 
-setTimeout(injectButton, 1000)
+setTimeout(injectButton, 800)

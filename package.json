@@ -1,6 +1,6 @@
 {
   "name": "swiftget",
-  "version": "0.5.6",
+  "version": "0.5.8",
   "description": "Download manager multi-koneksi dengan resume, queue, dan speed limit",
   "author": {
     "name": "SwiftGet",

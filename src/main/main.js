@@ -14,6 +14,47 @@ const { SegmentedDownload } = require('./segmented')
 const { resolveDir, categoryFor } = require('./categories')
 
 const ffmpegPath = resolveFfmpeg()
+
+let pendingProtocolUrl = null
+function extractUrlFromArgv(argv) {
+  for (const a of argv || []) {
+    if (typeof a !== 'string') continue
+    if (a.startsWith('swiftget://')) {
+      try {
+        const u = new URL(a)
+        const target = u.searchParams.get('url')
+        if (target) return target
+      } catch {
+        /* ignore */
+      }
+    }
+  }
+  return null
+}
+
+const gotLock = app.requestSingleInstanceLock()
+if (!gotLock) {
+  app.quit()
+} else {
+  app.on('second-instance', (_event, argv) => {
+    const u = extractUrlFromArgv(argv)
+    if (u) {
+      pendingProtocolUrl = u
+      if (win && !win.isDestroyed()) {
+        if (win.isMinimized()) win.restore()
+        win.show()
+        win.focus()
+        win.webContents.send('video:open', u)
+      }
+    } else if (win && !win.isDestroyed()) {
+      if (win.isMinimized()) win.restore()
+      win.show()
+      win.focus()
+    }
+  })
+}
+
+try { app.setAsDefaultProtocolClient('swiftget') } catch { /* ignore */ }
 try { os.setPriority(process.pid, os.constants.priority.PRIORITY_BELOW_NORMAL) } catch { /* ignore */ }
 app.commandLine.appendSwitch('disable-gpu')
 app.commandLine.appendSwitch('disable-software-rasterizer')
@@ -244,21 +285,57 @@ function updateClipboardWatcher() {
   if (clipTimer.unref) clipTimer.unref()
 }
 
-async function bridgeAdd(payload) {
-  if (isVideoUrl(payload.url)) {
-    if (win && !win.isDestroyed()) win.webContents.send('video:open', payload.url)
-    return null
+async function showWindow() {
+  if (!win || win.isDestroyed()) {
+    createWindow()
+    await new Promise((r) => setTimeout(r, 300))
   }
+  if (win.isMinimized()) win.restore()
+  win.show()
+  win.focus()
+}
+
+async function bridgeAdd(payload) {
+  const url = String(payload.url || '').trim()
+  if (!url) throw new Error('URL kosong')
+
+  // Deteksi video: host dikenal ATAU yt-dlp bisa mengekstrak.
+  let isVideo = isVideoUrl(url)
   let info = null
   try {
-    info = await SegmentedDownload.probe(payload.url, {})
+    info = await SegmentedDownload.probe(url, {})
   } catch {
-    /* ignore probe errors */
+    /* ignore */
   }
+  const ct = String((info && info.contentType) || '').toLowerCase()
+  if (!isVideo && (ct.startsWith('video/') || ct.includes('mpegurl') || ct.includes('dash+xml'))) {
+    isVideo = true
+  }
+  // Jika HTML atau tidak ada content-type, coba yt-dlp (platform video lain).
+  if (!isVideo && (ct.includes('text/html') || !ct)) {
+    try {
+      const vinfo = await manager.ytdlp.probe(url)
+      if (vinfo && Array.isArray(vinfo.formats) && vinfo.formats.length) isVideo = true
+    } catch {
+      /* bukan video yang bisa di-handle yt-dlp */
+    }
+  }
+
+  if (isVideo) {
+    await showWindow()
+    if (win && !win.isDestroyed()) win.webContents.send('video:open', url)
+    return null
+  }
+
+  // Tolak halaman HTML tanpa Content-Disposition.
+  if (ct.includes('text/html')) {
+    throw new Error('Halaman HTML, bukan file unduhan')
+  }
+
   const filename = payload.filename || (info ? info.name : undefined)
   const size = info ? info.totalSize : null
   const contentType = info ? info.contentType : ''
-  const category = categoryFor(filename || payload.url)
+  const category = categoryFor(filename || url)
   const suggestedDir =
     (manager.settings.categories && (manager.settings.categories[category] || manager.settings.categories.all)) ||
     manager.settings.defaultDir ||
@@ -270,7 +347,7 @@ async function bridgeAdd(payload) {
     if (win && !win.isDestroyed()) {
       win.webContents.send('download:prompt', {
         id,
-        url: payload.url,
+        url,
         filename,
         size,
         contentType,
@@ -280,7 +357,6 @@ async function bridgeAdd(payload) {
     }
     setTimeout(() => {
       if (pendingPrompts.has(id)) {
-        console.log('bridge: prompt timeout', id)
         pendingPrompts.delete(id)
         resolve(null)
       }
@@ -293,9 +369,9 @@ async function bridgeAdd(payload) {
   const dir = decision.dir || suggestedDir
   const start = decision.start !== false
   const scheduledAt = decision.scheduledAt || null
-  if (isVideoUrl(payload.url)) {
+  if (isVideoUrl(url)) {
     return manager.addVideoTask({
-      url: payload.url,
+      url,
       formatId: decision.formatId || manager.settings.videoFormat,
       dir,
       title: decision.filename || filename,
@@ -303,7 +379,7 @@ async function bridgeAdd(payload) {
       scheduledAt,
     })
   }
-  return manager.addTask({ url: payload.url, filename: decision.filename || filename, dir, start, scheduledAt })
+  return manager.addTask({ url, filename: decision.filename || filename, dir, start, scheduledAt })
 }
 
 app.whenReady().then(async () => {
@@ -314,6 +390,8 @@ app.whenReady().then(async () => {
     ytdlp: new YtDlp({ binDir: path.join(app.getPath('userData'), 'bin'), ffmpegPath }),
   })
   await manager.init()
+  const protoUrl = extractUrlFromArgv(process.argv) || pendingProtocolUrl
+  if (protoUrl) pendingProtocolUrl = protoUrl
   applyLaunchAtLogin(manager.settings.launchAtLogin)
   updateClipboardWatcher()
 
@@ -549,6 +627,15 @@ app.whenReady().then(async () => {
 
   createWindow()
   if (manager.settings.trayIcon) createTray()
+  if (pendingProtocolUrl) {
+    setTimeout(() => {
+      if (win && !win.isDestroyed()) {
+        win.show(); win.focus()
+        win.webContents.send('video:open', pendingProtocolUrl)
+        pendingProtocolUrl = null
+      }
+    }, 500)
+  }
   setTimeout(() => checkForUpdates(false), 5000)
 
   app.on('activate', () => {

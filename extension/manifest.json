@@ -1,22 +1,33 @@
 {
   "manifest_version": 3,
   "name": "SwiftGet Bridge",
-  "version": "0.2.0",
-  "description": "Tangkap unduhan browser dan kirim ke aplikasi SwiftGet. Termasuk grabber video YouTube.",
-  "permissions": ["contextMenus", "downloads", "storage", "notifications", "tabs", "activeTab"],
+  "version": "0.4.0",
+  "description": "Tangkap unduhan browser dan kirim ke aplikasi SwiftGet. Termasuk grabber video semua platform.",
+  "permissions": [
+    "contextMenus",
+    "downloads",
+    "storage",
+    "notifications",
+    "tabs",
+    "activeTab"
+  ],
   "host_permissions": [
-    "http://127.0.0.1:46521/*",
-    "https://*.youtube.com/*",
-    "https://youtube.com/*"
+    "<all_urls>",
+    "http://127.0.0.1:46521/*"
   ],
   "background": {
     "service_worker": "background.js"
   },
   "content_scripts": [
     {
-      "matches": ["https://*.youtube.com/*", "https://youtube.com/*"],
-      "js": ["content.js"],
-      "run_at": "document_idle"
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": false
     }
   ],
   "action": {

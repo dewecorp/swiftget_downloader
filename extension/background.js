@@ -48,7 +48,6 @@ function setupMenu() {
       id: MENU_PAGE,
       title: 'Unduh video halaman ini dengan SwiftGet',
       contexts: ['page'],
-      documentUrlPatterns: ['https://*.youtube.com/*', 'https://youtube.com/*'],
     })
   })
 }
