@@ -15,7 +15,9 @@ const DEFAULT_SETTINGS = {
   autoResume: true,
   launchAtLogin: false,
   clipboardWatch: false,
-  autoUpdateCheck: true,
+  autoUpdateCheck: false,
+  bridgeEnabled: true,
+  closeToTray: false,
   videoFormat: 'bv*+ba/b',
   defaultDir: '',
   categories: {
@@ -153,6 +155,8 @@ class DownloadManager extends EventEmitter {
     if (patch.launchAtLogin != null) next.launchAtLogin = !!patch.launchAtLogin
     if (patch.clipboardWatch != null) next.clipboardWatch = !!patch.clipboardWatch
     if (patch.autoUpdateCheck != null) next.autoUpdateCheck = !!patch.autoUpdateCheck
+    if (patch.bridgeEnabled != null) next.bridgeEnabled = !!patch.bridgeEnabled
+    if (patch.closeToTray != null) next.closeToTray = !!patch.closeToTray
     if (patch.videoFormat != null && String(patch.videoFormat).trim()) next.videoFormat = String(patch.videoFormat).trim()
     if (patch.defaultDir != null) next.defaultDir = String(patch.defaultDir || '')
     if (patch.categories && typeof patch.categories === 'object') {

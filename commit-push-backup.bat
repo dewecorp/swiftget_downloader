@@ -4,6 +4,7 @@ setlocal
 set "REPO_URL=https://github.com/dewecorp/swiftget_downloader.git"
 set "PROJECT_DIR=%~dp0"
 set "BACKUP_ZIP=%~dp0..\swiftget_backup.zip"
+set "STAGE=%TEMP%\swiftget_backup_stage"
 
 echo === SwiftGet Git Backup ===
 cd /d "%PROJECT_DIR%"
@@ -16,7 +17,6 @@ if errorlevel 1 (
   git remote set-url origin "%REPO_URL%"
 )
 
-REM status
 git status --short
 
 set /p MSG="Pesan commit (kosong = 'update'): "
@@ -33,8 +33,13 @@ if errorlevel 1 (
   git push -u origin main
 )
 
-REM backup zip (timpa)
-powershell -NoProfile -Command "if (Test-Path '%BACKUP_ZIP%') { Remove-Item '%BACKUP_ZIP%' -Force }; Compress-Archive -Path '%PROJECT_DIR%*' -DestinationPath '%BACKUP_ZIP%' -Force"
+REM backup zip cepat: kecualikan folder besar
+if exist "%STAGE%" rmdir /s /q "%STAGE%"
+mkdir "%STAGE%"
+robocopy "%PROJECT_DIR%" "%STAGE%" /E /XD node_modules dist .git build\icon* /XF *.zip *.7z >nul
+if exist "%BACKUP_ZIP%" del /f /q "%BACKUP_ZIP%"
+powershell -NoProfile -Command "Compress-Archive -Path '%STAGE%\*' -DestinationPath '%BACKUP_ZIP%' -CompressionLevel Fastest -Force"
+rmdir /s /q "%STAGE%" >nul 2>&1
 if exist "%BACKUP_ZIP%" echo Backup dibuat: %BACKUP_ZIP%
 
 echo === Selesai ===

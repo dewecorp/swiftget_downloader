@@ -41,7 +41,7 @@ function injectButton() {
     chrome.runtime.sendMessage({ type: 'downloadVideo', url: location.href }, (resp) => {
       btn.disabled = false
       if (resp && resp.ok) {
-        btn.textContent = '✓ Terkirim ke SwiftGet'
+        btn.textContent = resp.id ? '✓ Terkirim ke SwiftGet' : '✓ Buka SwiftGet untuk pilih format'
         setTimeout(() => { btn.textContent = '⇩ Unduh video (SwiftGet)' }, 2500)
       } else {
         btn.textContent = '✗ Gagal'

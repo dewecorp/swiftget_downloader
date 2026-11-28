@@ -40,4 +40,5 @@ contextBridge.exposeInMainWorld('api', {
   onClipboardUrl: (cb) => subscribe('clipboard:url', cb),
   onDownloadPrompt: (cb) => subscribe('download:prompt', cb),
   onVideoUpdate: (cb) => subscribe('video:update-progress', cb),
+  onVideoOpen: (cb) => subscribe('video:open', cb),
 })

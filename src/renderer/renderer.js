@@ -110,6 +110,8 @@ const els = {
   setAutoResume: $('#set-autoresume'),
   setLogin: $('#set-login'),
   setClipboard: $('#set-clipboard'),
+  setBridgeEnabled: $('#set-bridge-enabled'),
+  setCloseTray: $('#set-close-tray'),
   setAutoUpdate: $('#set-autoupdate'),
   setYtdlp: $('#set-ytdlp'),
   setYtdlpUpdate: $('#set-ytdlp-update'),
@@ -429,6 +431,8 @@ function openSettings() {
   els.setAutoResume.checked = s.autoResume !== false
   els.setLogin.checked = !!s.launchAtLogin
   els.setClipboard.checked = !!s.clipboardWatch
+  els.setBridgeEnabled.checked = s.bridgeEnabled !== false
+  els.setCloseTray.checked = s.closeToTray !== false
   els.setAutoUpdate.checked = s.autoUpdateCheck !== false
   const cats = s.categories || {}
   for (const key of CATEGORY_ORDER) {
@@ -570,6 +574,8 @@ async function saveSettings() {
     autoResume: els.setAutoResume.checked,
     launchAtLogin: els.setLogin.checked,
     clipboardWatch: els.setClipboard.checked,
+    bridgeEnabled: els.setBridgeEnabled.checked,
+    closeToTray: els.setCloseTray.checked,
     categories,
   }
   state.settings = await window.api.setSettings(patch)
@@ -836,6 +842,10 @@ async function boot() {
     state.clipboardUrl = url
     els.toastUrl.textContent = url
     show(els.toast)
+  })
+
+  window.api.onVideoOpen((url) => {
+    openVideo(url)
   })
 
   window.api.onVideoUpdate(({ got, total }) => {

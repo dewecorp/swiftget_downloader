@@ -94,7 +94,7 @@ function createWindow() {
   })
   win.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'))
   win.on('close', (e) => {
-    if (!quitting) {
+    if (!quitting && manager && manager.settings.closeToTray) {
       e.preventDefault()
       win.hide()
     }
@@ -230,6 +230,10 @@ function updateClipboardWatcher() {
 }
 
 async function bridgeAdd(payload) {
+  if (isVideoUrl(payload.url)) {
+    if (win && !win.isDestroyed()) win.webContents.send('video:open', payload.url)
+    return null
+  }
   let info = null
   try {
     info = await SegmentedDownload.probe(payload.url, {})
@@ -298,11 +302,13 @@ app.whenReady().then(async () => {
   applyLaunchAtLogin(manager.settings.launchAtLogin)
   updateClipboardWatcher()
 
-  try {
-    bridge = await startBridge({ onAdd: bridgeAdd })
-  } catch (err) {
-    console.error('Bridge ekstensi gagal aktif:', err.message)
-    bridge = null
+  if (manager.settings.bridgeEnabled) {
+    try {
+      bridge = await startBridge({ onAdd: bridgeAdd })
+    } catch (err) {
+      console.error('Bridge ekstensi gagal aktif:', err.message)
+      bridge = null
+    }
   }
 
   manager.on('update', (tasks) => {
