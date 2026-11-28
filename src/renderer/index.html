@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'" />
+    <title>SwiftGet</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div class="app">
+      <div class="menubar">
+        <div class="brand"><span class="logo">⇩</span><span>SwiftGet</span></div>
+        <nav>
+          <button id="menu-add" type="button">Unduhan</button>
+          <button id="menu-video" type="button">Video</button>
+          <button id="menu-settings" type="button">Pengaturan</button>
+          <button id="menu-about" type="button">Tentang</button>
+        </nav>
+      </div>
+
+      <div class="toolbar">
+        <button id="tb-add" class="tb" title="Tambah URL"><span class="ico">＋</span>Tambah URL</button>
+        <button id="tb-batch" class="tb" title="Unduh banyak URL"><span class="ico">☰</span>Batch</button>
+        <button id="tb-video" class="tb" title="Unduh video"><span class="ico">▶</span>Video</button>
+        <span class="sep"></span>
+        <button id="tb-resume" class="tb" title="Lanjutkan"><span class="ico">▶</span>Lanjutkan</button>
+        <button id="tb-pause" class="tb" title="Jeda"><span class="ico">⏸</span>Jeda</button>
+        <button id="tb-remove" class="tb" title="Hapus dari daftar"><span class="ico">✕</span>Hapus</button>
+        <span class="sep"></span>
+        <button id="tb-folder" class="tb" title="Buka folder"><span class="ico">▤</span>Folder</button>
+        <button id="tb-settings" class="tb" title="Pengaturan"><span class="ico">⚙</span>Pengaturan</button>
+      </div>
+
+      <div class="body">
+        <aside class="sidebar">
+          <div class="cat active" data-filter="all"><span>Semua Unduhan</span><b id="c-all">0</b></div>
+          <div class="cat" data-filter="downloading"><span>Sedang Diunduh</span><b id="c-downloading">0</b></div>
+          <div class="cat" data-filter="queued"><span>Dalam Antrean</span><b id="c-queued">0</b></div>
+          <div class="cat" data-filter="completed"><span>Selesai</span><b id="c-completed">0</b></div>
+          <div class="cat" data-filter="paused"><span>Dijeda</span><b id="c-paused">0</b></div>\n          <div class="cat" data-filter="scheduled"><span>Terjadwal</span><b id="c-scheduled">0</b></div>
+          <div class="cat" data-filter="error"><span>Gagal</span><b id="c-error">0</b></div>
+          <div class="cat" data-filter="video"><span>Video</span><b id="c-video">0</b></div>
+          <div class="sidebar-foot" id="bridge-info"></div>
+        </aside>
+
+        <section class="content">
+          <div class="thead">
+            <span class="col name">Nama File</span>
+            <span class="col size">Ukuran</span>
+            <span class="col progress">Progres</span>
+            <span class="col status">Status</span>
+            <span class="col speed">Kecepatan</span>
+            <span class="col eta">Sisa Waktu</span>
+          </div>
+          <div id="rows" class="rows"></div>
+          <div id="empty" class="empty hidden">Tidak ada unduhan di kategori ini.</div>
+        </section>
+      </div>
+
+      <div class="statusbar">
+        <span id="st-items">0 item</span>
+        <span id="st-active">0 aktif</span>
+        <span id="st-speed">0 KB/s</span>
+        <span id="st-bridge">Ekstensi: -</span>
+        <span id="st-version"></span>
+      </div>
+    </div>
+
+    <div id="toast" class="toast hidden">
+      <span id="toast-url"></span>
+      <button id="toast-add" type="button">Tambah</button>
+      <button id="toast-ignore" type="button" class="ghost">Abaikan</button>
+    </div>
+
+    <div id="dlg-add" class="modal hidden">
+      <div class="dialog">
+        <div class="dialog-head"><span>Tambah URL</span><button class="x" data-close="dlg-add">✕</button></div>
+        <div class="dialog-body">
+          <label class="field">
+            <span>URL</span>
+            <input id="add-url" type="text" placeholder="https://..." spellcheck="false" />
+          </label>
+          <label class="field">
+            <span>Simpan ke</span>
+            <div class="row-inline">
+              <input id="add-dir" type="text" readonly />
+              <button id="add-browse" type="button" class="ghost">Ubah</button>
+            </div>
+          </label>
+          <label class="field">
+            <span>Nama file (opsional)</span>
+            <input id="add-name" type="text" placeholder="otomatis dari server" />
+          </label>
+          <label class="check"><input id="add-schedule-enable" type="checkbox" /> Jadwalkan unduhan</label>
+          <label class="field hidden" id="add-schedule-field">
+            <span>Waktu mulai</span>
+            <input id="add-schedule" type="datetime-local" />
+          </label>
+          <div id="add-error" class="error hidden"></div>
+        </div>
+        <div class="dialog-foot">
+          <button id="add-ok" type="button">Mulai Unduh</button>
+          <button type="button" class="ghost" data-close="dlg-add">Batal</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="dlg-batch" class="modal hidden">
+      <div class="dialog">
+        <div class="dialog-head"><span>Unduh Banyak URL</span><button class="x" data-close="dlg-batch">✕</button></div>
+        <div class="dialog-body">
+          <p class="hint">Tempel satu URL per baris. URL video akan dilewati (pakai tombol Video).</p>
+          <textarea id="batch-urls" rows="10" spellcheck="false" placeholder="https://..."></textarea>
+          <label class="field">
+            <span>Simpan ke</span>
+            <div class="row-inline">
+              <input id="batch-dir" type="text" readonly />
+              <button id="batch-browse" type="button" class="ghost">Ubah</button>
+            </div>
+          </label>
+          <div id="batch-status" class="hint"></div>
+        </div>
+        <div class="dialog-foot">
+          <button id="batch-ok" type="button">Mulai</button>
+          <button type="button" class="ghost" data-close="dlg-batch">Batal</button>
+        </div>
+      </div>
+    </div>
+    <div id="dlg-video" class="modal hidden">
+      <div class="dialog">
+        <div class="dialog-head"><span>Unduh Video</span><button class="x" data-close="dlg-video">✕</button></div>
+        <div class="dialog-body">
+          <label class="field">
+            <span>URL video</span>
+            <div class="row-inline">
+              <input id="video-url" type="text" placeholder="YouTube, Vimeo, TikTok, ..." spellcheck="false" />
+              <button id="video-probe" type="button">Ambil format</button>
+            </div>
+          </label>
+          <div id="video-info" class="hint"></div>
+          <select id="video-format" size="9" class="format-list"></select>
+          <div id="video-error" class="error hidden"></div>
+        </div>
+        <div class="dialog-foot">
+          <button id="video-start" type="button" disabled>Unduh video</button>
+          <button type="button" class="ghost" data-close="dlg-video">Batal</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="dlg-download" class="modal hidden">
+      <div class="dialog">
+        <div class="dialog-head"><span>Unduh Berkas</span><button class="x" data-close="dlg-download">✕</button></div>
+        <div class="dialog-body">
+          <label class="field">
+            <span>URL</span>
+            <input id="dl-url" type="text" readonly />
+          </label>
+          <label class="field">
+            <span>Nama file</span>
+            <input id="dl-name" type="text" />
+          </label>
+          <label class="field">
+            <span>Ukuran</span>
+            <input id="dl-size" type="text" readonly />
+          </label>
+          <label class="field">
+            <span>Jenis</span>
+            <select id="dl-category">
+              <option value="all">Semua / Default</option>
+              <option value="images">Gambar</option>
+              <option value="documents">Dokumen</option>
+              <option value="music">Musik</option>
+              <option value="video">Video</option>
+              <option value="compressed">Arsip</option>
+              <option value="programs">Program</option>
+              <option value="other">Lainnya</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Simpan ke</span>
+            <div class="row-inline">
+              <input id="dl-dir" type="text" readonly />
+              <button id="dl-browse" type="button" class="ghost">Ubah</button>
+            </div>
+          </label>
+          <label class="check"><input id="dl-start" type="checkbox" checked /> Mulai unduh sekarang</label>
+          <label class="check"><input id="dl-schedule-enable" type="checkbox" /> Jadwalkan</label>
+          <label class="field hidden" id="dl-schedule-field">
+            <span>Waktu mulai</span>
+            <input id="dl-schedule" type="datetime-local" />
+          </label>
+          <div id="dl-error" class="error hidden"></div>
+        </div>
+        <div class="dialog-foot">
+          <button id="dl-ok" type="button">OK</button>
+          <button type="button" class="ghost" data-close="dlg-download">Batal</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="dlg-settings" class="modal hidden">
+      <div class="dialog wide">
+        <div class="dialog-head"><span>Pengaturan</span><button class="x" data-close="dlg-settings">✕</button></div>
+        <div class="dialog-body">
+          <h4>Umum</h4>
+          <label class="field">
+            <span>Folder default</span>
+            <div class="row-inline">
+              <input id="set-dir" type="text" readonly />
+              <button id="set-browse" type="button" class="ghost">Ubah</button>
+            </div>
+          </label>
+          <div class="grid2">
+            <label class="field"><span>Koneksi per file</span><input id="set-segments" type="number" min="1" max="16" /></label>
+            <label class="field"><span>Unduhan bersamaan</span><input id="set-concurrent" type="number" min="1" max="10" /></label>
+            <label class="field"><span>Batas kecepatan / file (KB/s)</span><input id="set-speed" type="number" min="0" step="64" /></label>
+            <label class="field"><span>Format video default</span><input id="set-vformat" type="text" placeholder="best" /></label>
+          </div>
+          <label class="check"><input id="set-autoresume" type="checkbox" /> Lanjutkan unduhan tertunda saat aplikasi dibuka</label>
+          <label class="check"><input id="set-login" type="checkbox" /> Jalankan saat Windows login</label>
+          <label class="check"><input id="set-clipboard" type="checkbox" /> Pantau clipboard untuk URL</label>
+          <label class="check"><input id="set-autoupdate" type="checkbox" /> Periksa pembaruan otomatis</label>
+
+          <h4>Folder per jenis file</h4>
+          <div class="cat-grid">
+            <label class="field"><span>Semua / Default</span><div class="row-inline"><input id="cat-all" type="text" readonly /><button type="button" class="ghost cat-browse" data-cat="all">Ubah</button></div></label>
+            <label class="field"><span>Gambar</span><div class="row-inline"><input id="cat-images" type="text" readonly /><button type="button" class="ghost cat-browse" data-cat="images">Ubah</button></div></label>
+            <label class="field"><span>Dokumen</span><div class="row-inline"><input id="cat-documents" type="text" readonly /><button type="button" class="ghost cat-browse" data-cat="documents">Ubah</button></div></label>
+            <label class="field"><span>Musik</span><div class="row-inline"><input id="cat-music" type="text" readonly /><button type="button" class="ghost cat-browse" data-cat="music">Ubah</button></div></label>
+            <label class="field"><span>Video</span><div class="row-inline"><input id="cat-video" type="text" readonly /><button type="button" class="ghost cat-browse" data-cat="video">Ubah</button></div></label>
+            <label class="field"><span>Arsip</span><div class="row-inline"><input id="cat-compressed" type="text" readonly /><button type="button" class="ghost cat-browse" data-cat="compressed">Ubah</button></div></label>
+            <label class="field"><span>Program</span><div class="row-inline"><input id="cat-programs" type="text" readonly /><button type="button" class="ghost cat-browse" data-cat="programs">Ubah</button></div></label>
+            <label class="field"><span>Lainnya</span><div class="row-inline"><input id="cat-other" type="text" readonly /><button type="button" class="ghost cat-browse" data-cat="other">Ubah</button></div></label>
+          </div>
+          <p class="hint">Kosongkan untuk memakai folder default. Kategori ditentukan dari ekstensi file.</p>
+          <div class="status-line">
+            <span id="set-ytdlp">yt-dlp: memeriksa...</span>
+            <button id="set-ytdlp-update" type="button" class="ghost">Perbarui yt-dlp</button>
+          </div>
+          <div class="status-line"><span id="set-ffmpeg">ffmpeg: memeriksa...</span></div>
+
+          <h4>Ekstensi browser</h4>
+          <div class="status-line">
+            <span id="set-bridge">Bridge: -</span>
+            <button id="set-ext-open" type="button" class="ghost">Buka folder ekstensi</button>
+          </div>
+          <p class="hint">Chrome/Edge: buka chrome://extensions, aktifkan Developer mode, Load unpacked, pilih folder ekstensi di atas.</p>
+        </div>
+        <div class="dialog-foot">
+          <button id="set-save" type="button">Simpan</button>
+          <button type="button" class="ghost" data-close="dlg-settings">Tutup</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="dlg-update" class="modal hidden">
+      <div class="dialog">
+        <div class="dialog-head"><span>Pembaruan Tersedia</span><button class="x" data-close="dlg-update">✕</button></div>
+        <div class="dialog-body">
+          <p id="upd-msg"></p>
+          <p id="upd-notes" class="hint" style="white-space:pre-wrap;max-height:200px;overflow:auto;"></p>
+        </div>
+        <div class="dialog-foot">
+          <button id="upd-open" type="button">Unduh</button>
+          <button type="button" class="ghost" data-close="dlg-update">Nanti</button>
+        </div>
+      </div>
+    </div>
+    <div id="dlg-about" class="modal hidden">
+      <div class="dialog">
+        <div class="dialog-head"><span>Tentang SwiftGet</span><button class="x" data-close="dlg-about">✕</button></div>
+        <div class="dialog-body">
+          <p><strong>SwiftGet</strong> <span id="about-version"></span></p>
+          <p class="hint">Download manager multi-koneksi, grabber video yt-dlp, dan bridge ekstensi browser. Implementasi mandiri; bukan turunan, salinan, atau fork dari IDM.</p>
+          <button id="about-check" type="button" class="ghost">Periksa pembaruan</button>
+        </div>
+        <div class="dialog-foot"><button type="button" class="ghost" data-close="dlg-about">Tutup</button></div>
+      </div>
+    </div>
+
+    <script src="renderer.js"></script>
+  </body>
+</html>
